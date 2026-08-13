@@ -36,6 +36,7 @@
     .tab-content.active { display: block; }
     input, select { width: 100%; padding: 10px; border-radius: 8px; border: 1px solid #475569; background: #0f172a; color: var(--text); margin-bottom: 10px; }
     .holding-item { display: flex; justify-content: space-between; border-bottom: 1px solid #475569; padding: 8px 0; font-size: 0.9rem; }
+    .api-status { font-size: 0.75rem; color: var(--subtext); text-align: center; margin-top: 5px; }
   </style>
 </head>
 <body>
@@ -51,10 +52,11 @@
       <h3>🏆 Live Market Race</h3>
       <div class="flex-justify">
         <span>Squad: <strong id="squad-return" style="color: var(--accent);">+0.0%</strong></span>
-        <span>S&P 500: <strong id="index-return" style="color: var(--primary);">+0.0%</strong></span>
+        <span>S&P 500 (VOO): <strong id="index-return" style="color: var(--primary);">+0.0%</strong></span>
       </div>
       <div class="race-bar"><div id="squad-bar" class="fill-squad"></div></div>
       <div class="race-bar"><div id="index-bar" class="fill-index"></div></div>
+      <div class="api-status" id="api-status-text">Fetching live market data via Alpha Vantage...</div>
     </div>
 
     <div class="card">
@@ -106,12 +108,17 @@
 </div>
 
 <script>
+  // Alpha Vantage API Integration
+  const API_KEY = "R06NPIP2FYK9Z5L1";
+  
   // App State
   let totalPool = 400.00;
   let uninvestedCash = 400.00;
   let userShare = 0.25; // 25% ownership
   let holdings = {};
   let currentProposal = null;
+  let livePrices = {};
+  
   let squadReturnPct = 0;
   let indexReturnPct = 0;
 
@@ -121,6 +128,69 @@
     document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
     document.getElementById(`tab-${tabId}`).classList.add('active');
     btn.classList.add('active');
+  }
+
+  // Fetch Live Stock Quote from Alpha Vantage
+  async function fetchStockQuote(symbol) {
+    try {
+      const url = `https://www.alphavantage.co/query?function=GLOBAL_QUOTE&symbol=${symbol}&apikey=${API_KEY}`;
+      const response = await fetch(url);
+      const data = await response.json();
+      
+      if (data["Global Quote"] && data["Global Quote"]["05. price"]) {
+        const price = parseFloat(data["Global Quote"]["05. price"]);
+        const changePercentStr = data["Global Quote"]["10. change percent"];
+        const changePercent = parseFloat(changePercentStr.replace('%', ''));
+        
+        return { price, changePercent };
+      } else {
+        console.warn(`API limit or missing data for ${symbol}. Using fallback data.`);
+        return null;
+      }
+    } catch (err) {
+      console.error(`Error fetching price for ${symbol}:`, err);
+      return null;
+    }
+  }
+
+  // Update Live Market Data & Portfolio Calculations
+  async function updateLiveMarketData() {
+    const statusText = document.getElementById('api-status-text');
+    statusText.innerText = "Syncing live prices with Alpha Vantage...";
+
+    // 1. Fetch S&P 500 Benchmark (VOO)
+    const vooData = await fetchStockQuote("VOO");
+    if (vooData) {
+      indexReturnPct = vooData.changePercent;
+      document.getElementById('index-return').innerText = `${indexReturnPct >= 0 ? '+' : ''}${indexReturnPct.toFixed(2)}%`;
+    }
+
+    // 2. Fetch prices for all currently held stocks
+    let calculatedHoldingValue = 0;
+    const activeHoldings = Object.keys(holdings);
+
+    for (const ticker of activeHoldings) {
+      const stockData = await fetchStockQuote(ticker);
+      if (stockData) {
+        livePrices[ticker] = stockData.price;
+        // Adjust holding value based on real-time percentage shift
+        holdings[ticker] = holdings[ticker] * (1 + stockData.changePercent / 100);
+      }
+    }
+
+    // Calculate total squad return
+    const totalInvestedVal = Object.values(holdings).reduce((a, b) => a + b, 0);
+    const totalCurrentPool = uninvestedCash + totalInvestedVal;
+    squadReturnPct = ((totalCurrentPool - 400.00) / 400.00) * 100;
+
+    document.getElementById('squad-return').innerText = `${squadReturnPct >= 0 ? '+' : ''}${squadReturnPct.toFixed(2)}%`;
+
+    // Visual Race Bar Updates
+    document.getElementById('squad-bar').style.width = `${Math.min(100, Math.max(10, 50 + squadReturnPct * 2))}%`;
+    document.getElementById('index-bar').style.width = `${Math.min(100, Math.max(10, 50 + indexReturnPct * 2))}%`;
+
+    statusText.innerText = `Updated live at ${new Date().toLocaleTimeString()}`;
+    updateUI();
   }
 
   // Create Trade Proposal
@@ -143,92 +213,4 @@
   function renderProposal() {
     const container = document.getElementById('active-proposal-body');
     if (!currentProposal) {
-      container.innerHTML = `<p style="color: var(--subtext); font-size: 0.85rem;">No active proposals.</p>`;
-      return;
-    }
-
-    container.innerHTML = `
-      <p style="margin: 5px 0;">Buy <strong>$${currentProposal.amount.toFixed(2)} of ${currentProposal.ticker}</strong></p>
-      <div class="flex-justify" style="margin-bottom: 10px;">
-        <span style="font-size: 0.85rem; color: var(--subtext);">Squad Approval:</span>
-        <strong style="font-size: 0.85rem;">${currentProposal.votes} / ${currentProposal.totalNeeded} Votes</strong>
-      </div>
-      <div style="display: flex; gap: 10px;">
-        <button id="btn-pass" onclick="vote(true)">Approve ✅</button>
-        <button id="btn-rej" class="reject" onclick="vote(false)">Reject ❌</button>
-      </div>
-    `;
-  }
-
-  // Vote Execution Logic
-  function vote(approved) {
-    if (!currentProposal) return;
-
-    if (approved) {
-      currentProposal.votes++;
-      if (currentProposal.votes >= currentProposal.totalNeeded) {
-        executeTrade(currentProposal.ticker, currentProposal.amount);
-        currentProposal = null;
-        document.getElementById('vote-badge').innerText = "0";
-        alert("Proposal Passed! Trade executed.");
-      }
-    } else {
-      alert("Proposal Rejected.");
-      currentProposal = null;
-      document.getElementById('vote-badge').innerText = "0";
-    }
-    renderProposal();
-    updateUI();
-  }
-
-  // Execute Trade & Update Financial Balance
-  function executeTrade(ticker, amount) {
-    uninvestedCash -= amount;
-    holdings[ticker] = (holdings[ticker] || 0) + amount;
-    updateUI();
-  }
-
-  // UI Updates & Portfolio Math
-  function updateUI() {
-    // Render Holdings
-    const list = document.getElementById('holdings-list');
-    if (Object.keys(holdings).length === 0) {
-      list.innerHTML = `<p style="color: var(--subtext); font-size: 0.85rem;">No active positions.</p>`;
-    } else {
-      list.innerHTML = Object.entries(holdings)
-        .map(([ticker, val]) => `<div class="holding-item"><span>${ticker}</span><strong>$${val.toFixed(2)}</strong></div>`)
-        .join('');
-    }
-
-    // Calculations
-    const investedVal = Object.values(holdings).reduce((a, b) => a + b, 0);
-    const squadPortfolioVal = uninvestedCash + investedVal;
-    const userPayout = squadPortfolioVal * userShare;
-    const userProfit = userPayout - 100.00;
-
-    document.getElementById('total-pool').innerText = `$${squadPortfolioVal.toFixed(2)}`;
-    document.getElementById('cash-balance').innerText = `$${uninvestedCash.toFixed(2)}`;
-    document.getElementById('your-payout').innerText = `$${userPayout.toFixed(2)}`;
-    document.getElementById('your-profit').innerText = `${userProfit >= 0 ? '+' : ''}$${userProfit.toFixed(2)}`;
-  }
-
-  // Market Benchmark Simulation Engine (Runs every 3 seconds)
-  setInterval(() => {
-    // Simulate slight random stock fluctuations (-1.5% to +2.0%)
-    const squadDelta = (Math.random() * 3.5 - 1.5);
-    const indexDelta = (Math.random() * 2.0 - 0.8);
-
-    squadReturnPct = Math.max(-50, Math.min(100, squadReturnPct + squadDelta));
-    indexReturnPct = Math.max(-50, Math.min(100, indexReturnPct + indexDelta));
-
-    document.getElementById('squad-return').innerText = `${squadReturnPct >= 0 ? '+' : ''}${squadReturnPct.toFixed(1)}%`;
-    document.getElementById('index-return').innerText = `${indexReturnPct >= 0 ? '+' : ''}${indexReturnPct.toFixed(1)}%`;
-
-    // Scale race progress bars (capped visual widths)
-    document.getElementById('squad-bar').style.width = `${Math.min(100, Math.max(10, 50 + squadReturnPct * 2))}%`;
-    document.getElementById('index-bar').style.width = `${Math.min(100, Math.max(10, 50 + indexReturnPct * 2))}%`;
-  }, 3000);
-</script>
-
-</body>
-</html>
+      container.innerHTML = `<p style="color: var(--subtext);
