@@ -3,54 +3,39 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Pool - Squad Investing Simulator</title>
+  <title>Pool - Squad Investing App</title>
   <style>
     :root {
       --bg: #0f172a;
       --card: #1e293b;
       --accent: #10b981;
+      --accent-hover: #059669;
       --text: #f8fafc;
       --subtext: #94a3b8;
       --danger: #ef4444;
+      --primary: #3b82f6;
     }
-    body {
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      background: var(--bg);
-      color: var(--text);
-      margin: 0;
-      padding: 20px;
-      display: flex;
-      justify-content: center;
-    }
-    .app-container {
-      width: 100%;
-      max-width: 400px;
-      background: var(--card);
-      border-radius: 20px;
-      padding: 20px;
-      box-shadow: 0 10px 25px rgba(0,0,0,0.5);
-    }
-    h1, h2, h3 { margin: 0 0 10px 0; }
-    .header { text-align: center; margin-bottom: 20px; }
-    .tag { background: #334155; padding: 4px 8px; border-radius: 6px; font-size: 0.8rem; color: var(--subtext); }
-    .card { background: #334155; padding: 15px; border-radius: 12px; margin-bottom: 15px; }
-    .race-bar { height: 10px; background: #475569; border-radius: 5px; overflow: hidden; margin-top: 8px; }
-    .fill-squad { height: 100%; background: var(--accent); width: 60%; transition: width 0.5s; }
-    .fill-index { height: 100%; background: #3b82f6; width: 40%; transition: width 0.5s; }
+    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { background: var(--bg); color: var(--text); margin: 0; padding: 20px; display: flex; justify-content: center; }
+    .app-container { width: 100%; max-width: 420px; background: var(--card); border-radius: 24px; padding: 20px; min-height: 600px; display: flex; flex-direction: column; justify-content: space-between; box-shadow: 0 10px 30px rgba(0,0,0,0.5); }
+    .header { text-align: center; margin-bottom: 15px; }
+    .tag { background: #334155; padding: 4px 10px; border-radius: 12px; font-size: 0.8rem; color: var(--subtext); }
+    .card { background: #334155; padding: 15px; border-radius: 16px; margin-bottom: 15px; }
     .flex-justify { display: flex; justify-content: space-between; align-items: center; }
-    button {
-      background: var(--accent);
-      color: white;
-      border: none;
-      padding: 10px 15px;
-      border-radius: 8px;
-      font-weight: bold;
-      cursor: pointer;
-      width: 48%;
-    }
+    .race-bar { height: 12px; background: #475569; border-radius: 6px; overflow: hidden; margin: 6px 0; }
+    .fill-squad { height: 100%; background: var(--accent); width: 50%; transition: width 0.5s ease; }
+    .fill-index { height: 100%; background: var(--primary); width: 50%; transition: width 0.5s ease; }
+    button { background: var(--accent); color: white; border: none; padding: 12px; border-radius: 10px; font-weight: bold; cursor: pointer; width: 100%; transition: 0.2s; }
+    button:hover { background: var(--accent-hover); }
     button.reject { background: var(--danger); }
-    button:disabled { opacity: 0.5; cursor: not-allowed; }
-    .vote-actions { display: flex; justify-content: space-between; margin-top: 10px; }
+    button:disabled { opacity: 0.4; cursor: not-allowed; }
+    .nav-bar { display: flex; justify-content: space-around; background: #0f172a; padding: 10px; border-radius: 16px; margin-top: auto; }
+    .nav-btn { background: none; color: var(--subtext); border: none; width: auto; padding: 8px 12px; font-size: 0.85rem; }
+    .nav-btn.active { color: var(--accent); font-weight: bold; }
+    .tab-content { display: none; }
+    .tab-content.active { display: block; }
+    input, select { width: 100%; padding: 10px; border-radius: 8px; border: 1px solid #475569; background: #0f172a; color: var(--text); margin-bottom: 10px; }
+    .holding-item { display: flex; justify-content: space-between; border-bottom: 1px solid #475569; padding: 8px 0; font-size: 0.9rem; }
   </style>
 </head>
 <body>
@@ -61,73 +46,188 @@
     <span class="tag">The Alpha Squad • 4 Members</span>
   </div>
 
-  <div class="card">
-    <h3>🏆 Market Race</h3>
-    <div class="flex-justify">
-      <span>Squad: <strong id="squad-return" style="color: var(--accent);">+12.0%</strong></span>
-      <span>S&P 500: <strong id="index-return" style="color: #3b82f6;">+4.0%</strong></span>
+  <div id="tab-dashboard" class="tab-content active">
+    <div class="card">
+      <h3>🏆 Live Market Race</h3>
+      <div class="flex-justify">
+        <span>Squad: <strong id="squad-return" style="color: var(--accent);">+0.0%</strong></span>
+        <span>S&P 500: <strong id="index-return" style="color: var(--primary);">+0.0%</strong></span>
+      </div>
+      <div class="race-bar"><div id="squad-bar" class="fill-squad"></div></div>
+      <div class="race-bar"><div id="index-bar" class="fill-index"></div></div>
     </div>
-    <div class="race-bar" style="margin-bottom: 6px;">
-      <div id="squad-bar" class="fill-squad"></div>
+
+    <div class="card">
+      <h3>💰 Equity Breakdown</h3>
+      <div class="flex-justify" style="margin-bottom: 6px;"><span>Total Pool Value:</span><strong id="total-pool">$400.00</strong></div>
+      <div class="flex-justify" style="margin-bottom: 6px;"><span>Uninvested Cash:</span><strong id="cash-balance">$400.00</strong></div>
+      <div class="flex-justify" style="margin-bottom: 6px;"><span>Your Share (25%):</span><strong id="your-payout">$100.00</strong></div>
+      <div class="flex-justify"><span>Your Net Profit:</span><strong id="your-profit" style="color: var(--accent);">$0.00</strong></div>
     </div>
-    <div class="race-bar">
-      <div id="index-bar" class="fill-index"></div>
+
+    <div class="card">
+      <h3>📊 Active Holdings</h3>
+      <div id="holdings-list"><p style="color: var(--subtext); font-size: 0.85rem;">No active positions. Submit a proposal to invest!</p></div>
     </div>
   </div>
 
-  <div class="card">
-    <h3>💰 Equity & Portfolio Breakdown</h3>
-    <div class="flex-justify" style="margin-bottom: 5px;">
-      <span class="subtext">Total Pool Value:</span>
-      <strong id="total-pool">$448.00</strong>
-    </div>
-    <div class="flex-justify" style="margin-bottom: 5px;">
-      <span class="subtext">Your Share (25%):</span>
-      <strong id="your-payout">$112.00</strong>
-    </div>
-    <div class="flex-justify">
-      <span class="subtext">Your Net Profit:</span>
-      <strong id="your-profit" style="color: var(--accent);">+$12.00</strong>
+  <div id="tab-propose" class="tab-content">
+    <div class="card">
+      <h3>➕ Propose a Squad Trade</h3>
+      <label for="stock-select">Select Asset:</label>
+      <select id="stock-select">
+        <option value="NVDA">Nvidia (NVDA)</option>
+        <option value="AAPL">Apple (AAPL)</option>
+        <option value="VOO">Vanguard S&P 500 (VOO)</option>
+        <option value="TSLA">Tesla (TSLA)</option>
+      </select>
+
+      <label for="trade-amount">Amount ($):</label>
+      <input type="number" id="trade-amount" value="50" min="10" max="400">
+
+      <button onclick="createProposal()">Submit Proposal to Squad</button>
     </div>
   </div>
 
-  <div class="card">
-    <h3>📥 Active Vote Proposal</h3>
-    <p style="margin: 5px 0 10px 0; font-size: 0.95rem;">Buy <strong>$50.00 of NVDA</strong></p>
-    <div class="flex-justify">
-      <span style="font-size: 0.85rem; color: var(--subtext);">Votes Approved:</span>
-      <span id="vote-count" style="font-size: 0.85rem;">2 / 4 Needed</span>
+  <div id="tab-vote" class="tab-content">
+    <div class="card" id="proposal-card">
+      <h3>📥 Active Vote Proposal</h3>
+      <div id="active-proposal-body">
+        <p style="color: var(--subtext); font-size: 0.85rem;">No proposals awaiting votes. Go to 'Propose' to make one!</p>
+      </div>
     </div>
-    <div class="vote-actions">
-      <button id="btn-approve" onclick="castVote(true)">Approve ✅</button>
-      <button id="btn-reject" class="reject" onclick="castVote(false)">Reject ❌</button>
-    </div>
+  </div>
+
+  <div class="nav-bar">
+    <button class="nav-btn active" onclick="switchTab('dashboard', this)">Dashboard</button>
+    <button class="nav-btn" onclick="switchTab('propose', this)">Propose</button>
+    <button class="nav-btn" onclick="switchTab('vote', this)">Votes (<span id="vote-badge">0</span>)</button>
   </div>
 </div>
 
 <script>
-  let votes = 2;
-  const totalVotesNeeded = 3;
-  let hasVoted = false;
+  // App State
+  let totalPool = 400.00;
+  let uninvestedCash = 400.00;
+  let userShare = 0.25; // 25% ownership
+  let holdings = {};
+  let currentProposal = null;
+  let squadReturnPct = 0;
+  let indexReturnPct = 0;
 
-  function castVote(approved) {
-    if (hasVoted) return;
-    
-    if (approved) {
-      votes++;
-      document.getElementById('vote-count').innerText = `${votes} / 4 Needed`;
-      
-      if (votes >= totalVotesNeeded) {
-        alert("Proposal Passed! Executing trade for $50 NVDA...");
-      }
-    } else {
-      alert("You voted to Reject the proposal.");
+  // Tab Navigation
+  function switchTab(tabId, btn) {
+    document.querySelectorAll('.tab-content').forEach(tab => tab.classList.remove('active'));
+    document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+    document.getElementById(`tab-${tabId}`).classList.add('active');
+    btn.classList.add('active');
+  }
+
+  // Create Trade Proposal
+  function createProposal() {
+    const ticker = document.getElementById('stock-select').value;
+    const amount = parseFloat(document.getElementById('trade-amount').value);
+
+    if (amount > uninvestedCash) {
+      alert("Not enough uninvested cash in the pool!");
+      return;
     }
 
-    hasVoted = true;
-    document.getElementById('btn-approve').disabled = true;
-    document.getElementById('btn-reject').disabled = true;
+    currentProposal = { ticker, amount, votes: 1, totalNeeded: 3, userVoted: false };
+    document.getElementById('vote-badge').innerText = "1";
+    renderProposal();
+    alert("Proposal submitted! Go to the 'Votes' tab to vote.");
   }
+
+  // Render Proposal in Vote Tab
+  function renderProposal() {
+    const container = document.getElementById('active-proposal-body');
+    if (!currentProposal) {
+      container.innerHTML = `<p style="color: var(--subtext); font-size: 0.85rem;">No active proposals.</p>`;
+      return;
+    }
+
+    container.innerHTML = `
+      <p style="margin: 5px 0;">Buy <strong>$${currentProposal.amount.toFixed(2)} of ${currentProposal.ticker}</strong></p>
+      <div class="flex-justify" style="margin-bottom: 10px;">
+        <span style="font-size: 0.85rem; color: var(--subtext);">Squad Approval:</span>
+        <strong style="font-size: 0.85rem;">${currentProposal.votes} / ${currentProposal.totalNeeded} Votes</strong>
+      </div>
+      <div style="display: flex; gap: 10px;">
+        <button id="btn-pass" onclick="vote(true)">Approve ✅</button>
+        <button id="btn-rej" class="reject" onclick="vote(false)">Reject ❌</button>
+      </div>
+    `;
+  }
+
+  // Vote Execution Logic
+  function vote(approved) {
+    if (!currentProposal) return;
+
+    if (approved) {
+      currentProposal.votes++;
+      if (currentProposal.votes >= currentProposal.totalNeeded) {
+        executeTrade(currentProposal.ticker, currentProposal.amount);
+        currentProposal = null;
+        document.getElementById('vote-badge').innerText = "0";
+        alert("Proposal Passed! Trade executed.");
+      }
+    } else {
+      alert("Proposal Rejected.");
+      currentProposal = null;
+      document.getElementById('vote-badge').innerText = "0";
+    }
+    renderProposal();
+    updateUI();
+  }
+
+  // Execute Trade & Update Financial Balance
+  function executeTrade(ticker, amount) {
+    uninvestedCash -= amount;
+    holdings[ticker] = (holdings[ticker] || 0) + amount;
+    updateUI();
+  }
+
+  // UI Updates & Portfolio Math
+  function updateUI() {
+    // Render Holdings
+    const list = document.getElementById('holdings-list');
+    if (Object.keys(holdings).length === 0) {
+      list.innerHTML = `<p style="color: var(--subtext); font-size: 0.85rem;">No active positions.</p>`;
+    } else {
+      list.innerHTML = Object.entries(holdings)
+        .map(([ticker, val]) => `<div class="holding-item"><span>${ticker}</span><strong>$${val.toFixed(2)}</strong></div>`)
+        .join('');
+    }
+
+    // Calculations
+    const investedVal = Object.values(holdings).reduce((a, b) => a + b, 0);
+    const squadPortfolioVal = uninvestedCash + investedVal;
+    const userPayout = squadPortfolioVal * userShare;
+    const userProfit = userPayout - 100.00;
+
+    document.getElementById('total-pool').innerText = `$${squadPortfolioVal.toFixed(2)}`;
+    document.getElementById('cash-balance').innerText = `$${uninvestedCash.toFixed(2)}`;
+    document.getElementById('your-payout').innerText = `$${userPayout.toFixed(2)}`;
+    document.getElementById('your-profit').innerText = `${userProfit >= 0 ? '+' : ''}$${userProfit.toFixed(2)}`;
+  }
+
+  // Market Benchmark Simulation Engine (Runs every 3 seconds)
+  setInterval(() => {
+    // Simulate slight random stock fluctuations (-1.5% to +2.0%)
+    const squadDelta = (Math.random() * 3.5 - 1.5);
+    const indexDelta = (Math.random() * 2.0 - 0.8);
+
+    squadReturnPct = Math.max(-50, Math.min(100, squadReturnPct + squadDelta));
+    indexReturnPct = Math.max(-50, Math.min(100, indexReturnPct + indexDelta));
+
+    document.getElementById('squad-return').innerText = `${squadReturnPct >= 0 ? '+' : ''}${squadReturnPct.toFixed(1)}%`;
+    document.getElementById('index-return').innerText = `${indexReturnPct >= 0 ? '+' : ''}${indexReturnPct.toFixed(1)}%`;
+
+    // Scale race progress bars (capped visual widths)
+    document.getElementById('squad-bar').style.width = `${Math.min(100, Math.max(10, 50 + squadReturnPct * 2))}%`;
+    document.getElementById('index-bar').style.width = `${Math.min(100, Math.max(10, 50 + indexReturnPct * 2))}%`;
+  }, 3000);
 </script>
 
 </body>
